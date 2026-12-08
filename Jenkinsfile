@@ -1,23 +1,43 @@
 pipeline {
   agent any
 
-  stages {
-    stage('Show files') {
+ environment {
+    IMAGE     = "first-demo:${env.BUILD_NUMBER}"
+    CONTAINER = "first-demo"
+    PORT      = "4400"
+  }
+
+stages {
+    stage('Docker build') {
       steps {
-        bat 'dir'
+        bat 'docker build -t %IMAGE% .'
       }
     }
 
-    stage('Build') {
+ stage('Stop old container') {
       steps {
-        echo 'Building the project...Vijay'
+        bat 'docker rm -f %CONTAINER% || exit 0'
       }
     }
 
-    stage('Done') {
+stage('Run new container') {
       steps {
-        echo "Build #${env.BUILD_NUMBER} finished successfully..Vijay"
+        bat 'docker run -d --name %CONTAINER% -p %PORT%:80 %IMAGE%'
+      }
+    }
+
+  stage('Smoke test') {
+      steps {
+        bat 'ping -n 4 127.0.0.1 > nul'
+        bat 'curl -f http://localhost:%PORT%'
       }
     }
   }
+ 
+ post {
+    success { echo "Site is live at http://localhost:${env.PORT}" }
+    failure { echo "Build failed - check the Console Output above" }
+  }
+ 
+  
 }
